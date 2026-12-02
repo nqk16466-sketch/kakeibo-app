@@ -93,7 +93,7 @@ function App() {
         <p className="app-lead">レシートの写真をアップロードすると、商品と金額を自動で読み取ってカテゴリ別に集計します。</p>
       </header>
 
-      <ReceiptUploader onAdd={addReceipt} />
+      <ReceiptUploader receipts={receipts} onAdd={addReceipt} />
 
       <section className="panel">
         <div className="panel-header">

@@ -23,6 +23,8 @@ const ReceiptSchema = z.object({
     }),
   ),
   total: z.number().int().describe('レシートに書かれた合計金額（円）。読み取れなければ 0'),
+  taxType: z.enum(['内税', '外税', '不明']).describe('商品の金額が税込なら「内税」、税抜で消費税が別に加算されていれば「外税」'),
+  tax: z.number().int().describe('レシートに書かれた消費税額の合計（円。8%・10%などの税率ごとの額を合計）。書かれていなければ 0'),
 })
 
 // Claude への指示文
@@ -33,6 +35,11 @@ const SYSTEM_PROMPT = `あなたは家計簿アプリのレシート読み取り
 - 金額は円単位の整数にしてください。値引き・割引の行は、対象の商品の金額から差し引いてください。
 - 小計・合計・消費税・お預かり・お釣り・ポイントの行は商品に含めないでください。
 - 外税のレシートで商品ごとの税込金額が書かれていない場合は、表示されている本体価格をそのまま使ってください。
+- 消費税は商品とは別に、税額を tax に入れてください。
+  - 商品の金額が税込で「うち消費税」「(内税)」などと書かれていれば taxType は「内税」
+  - 商品の金額が税抜で、消費税が小計に加算されて合計になっていれば taxType は「外税」
+  - 8%・10% など税率ごとに書かれている場合は、税額を合計してください
+  - 消費税の記載がなければ tax は 0、taxType は「不明」にしてください
 - カテゴリは次から選んでください: ${CATEGORIES.join('、')}
   - スーパーやコンビニで買った食材・飲料・お菓子は「食費」
   - 飲食店での食事やテイクアウトは「外食」
@@ -103,5 +110,7 @@ export async function readReceipt(imageBuffer, mediaType) {
     date: /^\d{4}-\d{2}-\d{2}$/.test(receipt.date) ? receipt.date : '',
     items: receipt.items,
     total: receipt.total,
+    taxType: receipt.taxType,
+    tax: receipt.tax,
   }
 }

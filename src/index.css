@@ -231,6 +231,12 @@ thead th {
   text-align: right;
 }
 
+/* マイナスの金額は目立たせる */
+.num.negative {
+  color: var(--danger);
+  font-weight: bold;
+}
+
 .summary-table {
   margin-top: 16px;
 }
@@ -273,6 +279,14 @@ thead th {
 .receipt-total {
   font-size: 1.1rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* レシートの消費税額（合計の補足） */
+.receipt-tax {
+  margin: 4px 0 0;
+  text-align: right;
+  font-size: 0.9rem;
+  color: var(--text-sub);
 }
 
 .delete-button {

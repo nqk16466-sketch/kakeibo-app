@@ -1,13 +1,14 @@
 // レシート画像を選んでバックエンドに送り、読み取り結果を受け取るコンポーネント
 import { useEffect, useState } from 'react'
-import { today } from '../utils.js'
+import { today, formatYen, getReceiptWarnings } from '../utils.js'
 
-function ReceiptUploader({ onAdd }) {
+function ReceiptUploader({ receipts, onAdd }) {
   const [file, setFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [warnings, setWarnings] = useState([])
 
   // プレビュー用のURLを作り、不要になったら解放する
   useEffect(() => {
@@ -25,6 +26,7 @@ function ReceiptUploader({ onAdd }) {
     setFile(e.target.files[0] ?? null)
     setError('')
     setMessage('')
+    setWarnings([])
   }
 
   // 「読み取る」ボタンが押されたとき：バックエンド経由で Claude API に画像を送る
@@ -35,6 +37,7 @@ function ReceiptUploader({ onAdd }) {
     setIsLoading(true)
     setError('')
     setMessage('')
+    setWarnings([])
     try {
       const formData = new FormData()
       formData.append('image', file)
@@ -45,15 +48,27 @@ function ReceiptUploader({ onAdd }) {
       }
 
       // 画面で扱いやすいように、レシートと商品にIDを振って登録する
-      onAdd({
+      const items = data.items.map((item) => ({ ...item, id: crypto.randomUUID() }))
+      // 外税のときは商品の金額に税が含まれないので、消費税を1行として加えて合計に含める
+      // （内税のときは商品の金額に含まれているため、加えると二重に数えてしまう）
+      if (data.taxType === '外税' && data.tax > 0) {
+        items.push({ id: crypto.randomUUID(), name: '消費税（外税）', price: data.tax, category: 'その他' })
+      }
+      const receipt = {
         id: crypto.randomUUID(),
         date: data.date || today(),
         storeName: data.storeName || '',
         printedTotal: data.total,
-        items: data.items.map((item) => ({ ...item, id: crypto.randomUUID() })),
+        taxType: data.taxType,
+        tax: data.tax,
+        items,
         createdAt: new Date().toISOString(),
-      })
-      setMessage(`${data.items.length}件の商品を読み取りました。${data.date ? '' : '日付が読み取れなかったため、今日の日付で登録しました。'}`)
+      }
+      // 登録は止めずに、金額のマイナスや重複の可能性があれば警告を出す
+      setWarnings(getReceiptWarnings(receipt, receipts))
+      onAdd(receipt)
+      const taxMessage = data.tax > 0 ? `消費税（${data.taxType}）${formatYen(data.tax)}を読み取りました。` : ''
+      setMessage(`${data.items.length}件の商品を読み取りました。${taxMessage}${data.date ? '' : '日付が読み取れなかったため、今日の日付で登録しました。'}`)
       setFile(null)
       e.target.reset()
     } catch (err) {
@@ -79,6 +94,9 @@ function ReceiptUploader({ onAdd }) {
       </form>
       {error && <p className="message error" role="alert">{error}</p>}
       {message && <p className="message success" role="status">{message}</p>}
+      {warnings.map((warning) => (
+        <p key={warning} className="message warning" role="alert">{warning}</p>
+      ))}
     </section>
   )
 }

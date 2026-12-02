@@ -47,3 +47,35 @@ export function today() {
 export function sumItems(items) {
   return items.reduce((total, item) => total + item.price, 0)
 }
+
+// 金額がマイナスの商品を取り出す（割引行の読み取りミスなどの可能性がある）
+export function findNegativeItems(items) {
+  return items.filter((item) => item.price < 0)
+}
+
+// 同じ購入日・合計金額の別のレシートを探す（同じレシートの二重登録の可能性がある）
+export function findDuplicateReceipts(receipts, target) {
+  const total = sumItems(target.items)
+  return receipts.filter(
+    (receipt) => receipt.id !== target.id && receipt.date === target.date && sumItems(receipt.items) === total,
+  )
+}
+
+// レシート1枚の注意メッセージ（金額のマイナス・重複）をまとめて返す
+export function getReceiptWarnings(receipt, receipts) {
+  const warnings = []
+  const negativeItems = findNegativeItems(receipt.items)
+  if (negativeItems.length > 0) {
+    const names = negativeItems.map((item) => item.name).join('、')
+    warnings.push(`金額がマイナスの商品があります（${names}）。読み取り結果を確認してください。`)
+  }
+  if (sumItems(receipt.items) < 0 || receipt.printedTotal < 0) {
+    warnings.push('合計金額がマイナスになっています。金額を確認してください。')
+  }
+  if (findDuplicateReceipts(receipts, receipt).length > 0) {
+    warnings.push(
+      `同じ日付（${receipt.date}）・合計金額（${formatYen(sumItems(receipt.items))}）のレシートが既に登録されています。二重登録でないか確認してください。`,
+    )
+  }
+  return warnings
+}

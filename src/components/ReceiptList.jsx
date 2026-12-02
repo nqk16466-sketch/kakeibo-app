@@ -1,6 +1,6 @@
 // 登録済みのレシートと商品を一覧表示するコンポーネント
 // 日付・店名・カテゴリの修正や、商品・レシートの削除もここで行う
-import { CATEGORIES, formatYen, sumItems } from '../utils.js'
+import { CATEGORIES, formatYen, sumItems, getReceiptWarnings } from '../utils.js'
 
 function ReceiptList({ receipts, onUpdateReceipt, onDeleteReceipt, onUpdateItem, onDeleteItem }) {
   // 新しい日付順に並べる
@@ -21,6 +21,8 @@ function ReceiptList({ receipts, onUpdateReceipt, onDeleteReceipt, onUpdateItem,
         const total = sumItems(receipt.items)
         // レシートに印字された合計と、読み取った商品の合計がずれていれば注意を出す
         const hasMismatch = receipt.printedTotal > 0 && receipt.printedTotal !== total
+        // 金額のマイナス・重複登録の注意
+        const warnings = getReceiptWarnings(receipt, receipts)
         return (
           <article key={receipt.id} className="receipt-card">
             <div className="receipt-header">
@@ -43,11 +45,20 @@ function ReceiptList({ receipts, onUpdateReceipt, onDeleteReceipt, onUpdateItem,
                 削除
               </button>
             </div>
+            {receipt.tax > 0 && (
+              <p className="receipt-tax">
+                {receipt.taxType === '内税' ? 'うち消費税' : '消費税'} {formatYen(receipt.tax)}
+                {receipt.taxType !== '不明' && `（${receipt.taxType}）`}
+              </p>
+            )}
             {hasMismatch && (
               <p className="message warning">
                 レシートの合計（{formatYen(receipt.printedTotal)}）と商品の合計が一致しません。税や割引の読み取りを確認してください。
               </p>
             )}
+            {warnings.map((warning) => (
+              <p key={warning} className="message warning">{warning}</p>
+            ))}
             <table className="item-table">
               <thead>
                 <tr>
@@ -61,7 +72,7 @@ function ReceiptList({ receipts, onUpdateReceipt, onDeleteReceipt, onUpdateItem,
                 {receipt.items.map((item) => (
                   <tr key={item.id}>
                     <td>{item.name}</td>
-                    <td className="num">{formatYen(item.price)}</td>
+                    <td className={item.price < 0 ? 'num negative' : 'num'}>{formatYen(item.price)}</td>
                     <td>
                       <select
                         value={item.category}
